@@ -496,6 +496,17 @@ def build_orig(n, text):
         after_blank.append(prev_blank)
         prev_blank = False
     after_blank = after_blank[k:]
+    # 빈 줄 뒤에서 시작해 『경전 이름』 줄로 끝나는 덩어리 (짧은 첫 줄도 앞 항목에 붙지 않게)
+    ends_src, run = [], []
+    for ln in lines:
+        s = ln.strip()
+        if not s:
+            ends_src += [bool(run) and run[-1].startswith('『') and run[-1].endswith('』')] * len(run)
+            run = []
+            continue
+        run.append(s)
+    ends_src += [bool(run) and run[-1].startswith('『') and run[-1].endswith('』')] * len(run)
+    ends_src = ends_src[k:]
 
     out, secs = [], []
     part_no, sub_no = 0, 0
@@ -624,13 +635,18 @@ def build_orig(n, text):
             out.append(f'<p class="src">{tagify(s)}</p>')
             continue
         # 빈 줄 뒤에서 시작하는 긴 글은 새 문단 (앞 목록에 붙이지 않음)
-        if after_blank[idx] and len(s) > 60:
+        if after_blank[idx] and (len(s) > 60 or ends_src[idx]):
             close_list()
             out.append(f'<p class="line">{tagify(s)}</p>')
             continue
         # 보통 줄: 목록 안이면 앞 항목에 이어 붙임
-        if cur_list and out[-1].endswith('</li>'):
+        if cur_list and out[-1].endswith('</li>') and not (len(s) > 60 or ends_src[idx]):
             out[-1] = out[-1][:-5] + '<br>' + tagify(s) + '</li>'
+            continue
+        if cur_list and out[-1].endswith('</li>'):
+            # 항목 밑에 붙은 경전 인용·긴 글은 새 문단
+            close_list()
+            out.append(f'<p class="line">{tagify(s)}</p>')
             continue
         if out and out[-1].startswith('<p class="line">') and not re.match(r'^["“]', s):
             out[-1] = out[-1][:-4] + '<br>' + tagify(s) + '</p>'
