@@ -1,6 +1,7 @@
 // Jungto: 로그인 + 강의 내용 불러오기 (Firebase Auth + Firestore)
 //  - 클라우드 위치: lectures/{01..} 문서 = 강의 하나 (원문·설명·연결), meta/bigpicture = 큰 그림
-//    (tools/upload.html로 올림. 누가 읽을 수 있는지는 firestore.rules에서 내 계정만 허락)
+//  - meta/progress = 읽던 곳·다 읽음 (기기끼리 이어 보기). 항목마다 더 나중에 바꾼 쪽을 따름
+//    (강의는 tools/upload.html로 올림. 누가 읽을 수 있는지는 firestore.rules에서 내 계정만 허락)
 //  - sync-config.js 설정값이 비어 있으면 로그인 없이 이 컴퓨터의 data/out/ 폴더에서 읽음 (맥에서 만들며 확인용)
 //    data/ 폴더는 저작권 자료라 GitHub에 올리지 않으므로, 인터넷 주소에서는 Firebase를 연결해야 내용이 보임
 
@@ -29,7 +30,7 @@ function boot() {
   else showLogin();
   cloud.auth.onAuthStateChanged(user => {
     if (user) startCloud(user);
-    else showLogin();
+    else { cloud.user = null; stopProgress(); showLogin(); }
   });
 }
 
@@ -71,6 +72,60 @@ $('loginBtn').addEventListener('click', () => {
   });
 });
 
+// ---------- 진도 이어 보기 ----------
+// 저장은 트랜잭션(읽고 합친 뒤 쓰기)으로만 함. 인터넷이 없으면 실패하고 폰에 남아 있다가 나중에 다시 올림
+// (그냥 쓰면 오프라인 때 쌓인 옛 진도가 나중에 새 진도를 덮을 수 있음)
+const prog = { timer: 0, busy: false, dirty: false, stop: null, warned: false };
+function progRef() { return cloud.db.collection('meta').doc('progress'); }
+
+function pushProgress() {
+  clearTimeout(prog.timer);
+  if (!cloud.user || !prog.stop) return;
+  if (prog.busy) { prog.dirty = true; return; }
+  prog.busy = true;
+  prog.dirty = false;
+  cloud.db.runTransaction(tx => tx.get(progRef()).then(d => {
+    const m = mergeProgress(d.exists ? d.data() : null);
+    if (m.push) tx.set(progRef(), m.out);
+  })).then(() => { refreshProgress(); }).catch(err => {
+    console.warn(err);
+    if (err.code === 'permission-denied' && !prog.warned) {
+      prog.warned = true;
+      toast('진도를 저장할 권한이 없어요');
+    }
+  }).then(() => {
+    prog.busy = false;
+    if (prog.dirty) onProgress();
+  });
+}
+onProgress = () => {
+  prog.dirty = true;
+  clearTimeout(prog.timer);
+  prog.timer = setTimeout(pushProgress, 2000);   // 읽는 동안 너무 자주 올리지 않게 모아서
+};
+// 처음 한 번 받아서 합침 (강의를 보여 주기 전에). 느리면 기다리지 않음
+function pullProgress() {
+  const got = progRef().get().then(d => { if (d.exists) mergeProgress(d.data()); }).catch(err => console.warn(err));
+  return Promise.race([got, new Promise(r => setTimeout(r, 4000))]);
+}
+function watchProgress() {
+  if (prog.stop) return;
+  prog.stop = progRef().onSnapshot(d => {
+    if (d.exists) { mergeProgress(d.data()); refreshProgress(); }
+  }, err => console.warn(err));
+  pushProgress();   // 이 기기에만 있던 진도 올리기
+}
+function stopProgress() {
+  clearTimeout(prog.timer);
+  if (prog.stop) prog.stop();
+  prog.stop = null;
+}
+window.addEventListener('online', pushProgress);
+document.addEventListener('visibilitychange', () => {
+  // 앱을 나갈 때 바로 올리고, 돌아오면 못 올린 것을 다시 올림
+  if (document.visibilityState === 'visible' || prog.dirty) pushProgress();
+});
+
 // ---------- 강의 불러오기 ----------
 function startCloud(user) {
   cloud.user = user;
@@ -83,7 +138,8 @@ function startCloud(user) {
   }, 20000);
   Promise.all([
     cloud.db.collection('lectures').get(),
-    cloud.db.collection('meta').doc('bigpicture').get().catch(() => null)
+    cloud.db.collection('meta').doc('bigpicture').get().catch(() => null),
+    pullProgress()
   ]).then(([snap, bp]) => {
     clearTimeout(slow);
     const lectures = [];
@@ -92,6 +148,7 @@ function startCloud(user) {
     const keep = cur ? { n: cur.n } : null;
     setContent(lectures, bp && bp.exists ? bp.data() : null);
     if (keep) openLecture(keep.n);
+    watchProgress();
   }).catch(err => {
     clearTimeout(slow);
     console.warn(err);
@@ -108,6 +165,7 @@ $('logoutBtn').addEventListener('click', () => {
   try { localStorage.removeItem(UID_KEY); } catch (e) {}
   closeOv($('optOv'));
   LECS = [];
+  stopProgress();
   $('acct').classList.add('hidden');
   cloud.auth.signOut();
 });

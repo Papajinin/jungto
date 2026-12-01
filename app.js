@@ -1,12 +1,52 @@
 // Jungto: 홈(강의 목록) · 읽기(원문/설명/연결) · 큰 그림 · 목차 · 보기 설정
 // 강의 내용은 sync.js가 불러와 setContent()로 넘겨 줌 (Firebase, 또는 맥에서는 data/out)
-// 읽던 곳·다 읽음·보기 설정은 이 기기에만 저장 (localStorage)
+// 읽던 곳·다 읽음은 이 기기(localStorage)와 Firebase(meta/progress)에 저장해 기기끼리 이어짐
+// 보기 설정(글자 크기·화면)은 이 기기에만
 
 const STORE_KEY = 'jungto.state';
 const MODES = { orig: '원문', exp: '설명', link: '연결' };
-let S = { mode: 'exp', fs: 17, theme: 'auto', last: null, pos: {}, done: {} };
+let S = { mode: 'exp', fs: 17, theme: 'auto', last: null, pos: {}, done: {}, doneT: {} };
 try { Object.assign(S, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch (e) {}
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
+
+// ---------------------------------------------------------------- 진도 합치기 (기기 ↔ Firebase)
+// 항목마다 바꾼 시각 t를 두고 더 나중 것을 따름. 시각이 없던 옛 진도는 t=1로 봄.
+// 시각이 같으면: 다 읽음은 "읽음" 쪽, 읽던 곳은 각자 그대로 (서로 지우지 않음)
+let onProgress = () => {};   // 진도가 바뀌면 sync.js에 알림
+function stampOf(x) { return x ? (x.t || 1) : 0; }
+function doneStamp(n) { return S.doneT[n] || (n in S.done ? 1 : 0); }
+// remote(Firebase에 있던 것)를 S에 합치고, Firebase에 있어야 할 모습 out과 올릴 것이 있는지 push를 돌려줌
+function mergeProgress(remote) {
+  const r = remote || {};
+  const out = { done: { ...(r.done || {}) }, pos: { ...(r.pos || {}) }, last: r.last || null };
+  let push = false;
+  new Set([...Object.keys(S.done), ...Object.keys(out.done)]).forEach(n => {
+    const lt = doneStamp(n), rd = out.done[n], rt = stampOf(rd);
+    if (rt > lt) { S.done[n] = !!rd.v; S.doneT[n] = rt; }
+    else if (lt > rt) { out.done[n] = { v: !!S.done[n], t: lt }; push = true; }
+    else if (!!S.done[n] !== !!rd.v) {
+      if (!rd.v) { out.done[n] = { v: true, t: rt }; push = true; }
+      S.done[n] = true;
+    }
+  });
+  new Set([...Object.keys(S.pos), ...Object.keys(out.pos)]).forEach(n => {
+    const l = S.pos[n], rp = out.pos[n], lt = stampOf(l), rt = stampOf(rp);
+    if (rt > lt) S.pos[n] = { mode: rp.mode, sec: rp.sec || '', t: rt };
+    else if (lt > rt) { out.pos[n] = { mode: l.mode || 'exp', sec: l.sec || '', t: lt }; push = true; }
+  });
+  const lt = stampOf(S.last), rt = stampOf(out.last);
+  if (rt > lt) S.last = { n: out.last.n, t: rt };
+  else if (lt > rt) { out.last = { n: S.last.n, t: lt }; push = true; }
+  save();
+  return { out, push };
+}
+// 다른 기기에서 바뀐 진도를 화면에 반영 (읽는 중인 자리는 갑자기 옮기지 않음)
+function refreshProgress() {
+  if (!LECS.length) return;
+  if (!home.classList.contains('hidden')) renderHome();
+  const b = $('doneBtn');
+  if (cur && b) b.textContent = S.done[cur.n] ? `${nm(cur)} 다 읽음 ✓` : `${nm(cur)} 다 읽음`;
+}
 
 let LECS = [];      // [{n, title, goals, orig, exp, link, origToc, expToc, linkToc, emap}]
 let BIG = null;     // {themes:[{title, note, steps:[{n, text, sec}]}]}
@@ -44,6 +84,10 @@ function showOnly(el) {
 function showHome() {
   showOnly(home);
   cur = null;
+  renderHome();
+  window.scrollTo(0, 0);
+}
+function renderHome() {
   const r = $('resume');
   const L = S.last && lec(S.last.n);
   if (L) {
@@ -61,7 +105,6 @@ function showHome() {
   }).join('');
   const nDone = LECS.filter(l => S.done[l.n]).length;
   $('foot').textContent = LECS.length ? `강의 ${LECS.length}개 · 다 읽은 강의 ${nDone}개` : '아직 넣은 강의가 없어요';
-  window.scrollTo(0, 0);
 }
 
 function labelOf(L, mode, sec) {
@@ -88,8 +131,9 @@ function openLecture(n, mode, sec) {
   cur = L;
   const p = S.pos[n] || {};
   S.mode = mode || p.mode || S.mode || 'exp';
-  S.last = { n };
+  S.last = { n, t: Date.now() };
   save();
+  onProgress();
   showOnly(reader);
   $('ttl').textContent = `${nm(L)} · ${L.title}`;
   render();
@@ -189,8 +233,12 @@ function updateProg() {
 function remember() {
   if (!cur) return;
   const c = currentSec();
-  S.pos[cur.n] = { mode: S.mode, sec: c ? c.dataset.sec : '' };
+  const sec = c ? c.dataset.sec : '';
+  const p = S.pos[cur.n];
+  if (p && p.mode === S.mode && p.sec === sec) return;   // 자리가 그대로면 시각도 그대로
+  S.pos[cur.n] = { mode: S.mode, sec, t: Date.now() };
   save();
+  onProgress();
 }
 let tick = 0;
 window.addEventListener('scroll', () => {
@@ -203,7 +251,9 @@ window.addEventListener('scroll', () => {
 doc.addEventListener('click', e => {
   if (e.target.id === 'doneBtn') {
     S.done[cur.n] = !S.done[cur.n];
+    S.doneT[cur.n] = Date.now();
     save();
+    onProgress();
     e.target.textContent = S.done[cur.n] ? `${nm(cur)} 다 읽음 ✓` : `${nm(cur)} 다 읽음`;
     toast(S.done[cur.n] ? '다 읽음으로 표시했어요' : '다 읽음 표시를 지웠어요');
   }
