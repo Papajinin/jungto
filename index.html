@@ -16,7 +16,7 @@
   <script>
     // 새 버전 스스로 받기: 켤 때 서버의 version.txt 숫자가 APP_VERSION보다 크면 새 파일을 받아 한 번 새로고침.
     // 올릴 때마다 두 숫자를 같이 올린다
-    const APP_VERSION = 5;
+    const APP_VERSION = 6;
     (function () {
       const t0 = Date.now();
       const key = 'jungto.updated';
@@ -97,7 +97,7 @@
     <div class="opt"><span>글자 크기</span><div class="btns" id="fsBtns"><button type="button" data-fs="15">작게</button><button type="button" data-fs="17">보통</button><button type="button" data-fs="19">크게</button><button type="button" data-fs="21">더 크게</button></div></div>
     <div class="opt"><span>화면</span><div class="btns" id="thBtns"><button type="button" data-th="light">밝게</button><button type="button" data-th="dark">어둡게</button><button type="button" data-th="auto">자동</button></div></div>
     <div class="opt acct hidden" id="acct"><span id="acctEmail"></span><div class="btns"><button type="button" id="logoutBtn">로그아웃</button></div></div>
-    <div class="ver">Jungto v<span id="verNo"></span></div>
+    <div class="ver">Jungto</div>
   </div></div>
 
   <div class="msg" id="msg"></div>
@@ -106,7 +106,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="sync-config.js?v=2"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
   <script src="sync.js?v=2"></script>
 </body>
 </html>

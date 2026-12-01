@@ -454,6 +454,31 @@ def build_link(n, link, exp_secs):
     return ''.join(out), secs
 
 
+DEEP_UNITS = ['실천적 불교사상']
+
+
+def build_deep(n):
+    """심화 탭: data/deep/NN.md. 파일이 없으면 빈 글 (앱이 안내 문구를 보여 줌)"""
+    p = os.path.join(ROOT, 'data', 'deep', '%02d.md' % n)
+    if not os.path.exists(p):
+        return '', []
+    out, secs, is_open = [], [], False
+    for b in parse_md(open(p, encoding='utf-8').read()):
+        if b['t'] == 'h1':
+            continue
+        if b['t'] == 'h2':
+            if is_open:
+                out.append('</section>')
+            did, label = 'd%d' % (len(secs) + 1), plain(b['md'])
+            out.append(f'<section class="sec" data-sec="{did}" data-label="{html.escape(label)}">')
+            secs.append({'id': did, 'label': label})
+            is_open = True
+        out.append(render_block(b))
+    if is_open:
+        out.append('</section>')
+    return ''.join(out), secs
+
+
 # ---------------------------------------------------------------- 원문 → HTML
 CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱'
 
@@ -734,6 +759,9 @@ def main():
             'link': link_html, 'linkToc': link_secs,
             'emap': emap,
         }
+        # 심화는 단원이 끝난 뒤에 씀. 끝난 단원의 강의만 deep을 넣음 (있으면 앱이 연결 대신 심화 탭을 보여 줌)
+        if unit in DEEP_UNITS:
+            doc['deep'], doc['deepToc'] = build_deep(n)
         json.dump(doc, open(os.path.join(OUT, f'{n:02d}.json'), 'w', encoding='utf-8'), ensure_ascii=False)
         index.append((n, title, len(orig_html), len(exp_html), len(link_html)))
     bp = os.path.join(ROOT, 'data', 'bigpicture.json')
