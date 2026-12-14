@@ -294,6 +294,39 @@ def apply_diet(n, blocks, rules):
         if kind in ('K', 'M'):
             used.add(r)
             continue
+        if kind == 'R':
+            # 이음새 다듬기 (12/14~): "R: 원래 글 => 바꾼 글". 옮기고 남은 문장의 "그런" 등을 자연스럽게. 글자 그대로 찾음
+            old, _, new = arg.partition('=>')
+            old, new = old.strip(), new.strip()
+            hit = False
+            for b in blocks:
+                if b is None:
+                    continue
+                if b['t'] in ('p', 'quote', 'h2', 'h3', 'h4') and old in b['md']:
+                    b['md'] = b['md'].replace(old, new, 1)
+                    hit = True
+                elif b['t'] in ('ul', 'ol'):
+                    for it in b['items']:
+                        if old in it['md']:
+                            it['md'] = it['md'].replace(old, new, 1)
+                            hit = True
+                            break
+                elif b['t'] == 'table':
+                    for row in b['rows']:
+                        for ci, c in enumerate(row):
+                            if old in c:
+                                row[ci] = c.replace(old, new, 1)
+                                hit = True
+                                break
+                        if hit:
+                            break
+                if hit:
+                    break
+            if hit:
+                used.add(r)
+            else:
+                warn(n, f'바꿀 글을 못 찾음 → {r[:60]}')
+            continue
         a = norm(arg)
         hit = False
         for k, b in enumerate(blocks):
