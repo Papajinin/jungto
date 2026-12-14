@@ -264,6 +264,11 @@ def apply_diet(n, blocks, rules):
         return '들어가며'
 
     first_h2 = next((k for k, b in enumerate(blocks) if k > 0 and b['t'] in ('h1', 'h2')), len(blocks))
+    intro_at = 1
+    # 인간 붓다부터: 맨 앞에 "## 들어가며" 제목이 있으면 그 아래가 앞머리 (I 규칙이 그 안을 봄)
+    if first_h2 < len(blocks) and blocks[first_h2]['t'] == 'h2' and plain(blocks[first_h2]['md']) == '들어가며':
+        intro_at = first_h2 + 1
+        first_h2 = next((k for k, b in enumerate(blocks) if k >= intro_at and b['t'] in ('h1', 'h2')), len(blocks))
 
     for r in rules:
         kind, _, arg = r.partition(':')
@@ -271,7 +276,7 @@ def apply_diet(n, blocks, rules):
         if kind == 'I':
             keep = [x.partition(':')[2].strip() for x in rules if x.startswith('K:')]
             moved = []
-            for k in range(1, first_h2):
+            for k in range(intro_at, first_h2):
                 b = blocks[k]
                 if not b or b['t'] in ('hr', 'h1'):
                     continue
@@ -282,7 +287,7 @@ def apply_diet(n, blocks, rules):
             for b in moved:
                 link.append(('들어가며 (앞 강의 요약)', b))
             if arg:
-                blocks.insert(1, {'t': 'p', 'md': arg, 'intro': True})
+                blocks.insert(intro_at, {'t': 'p', 'md': arg, 'intro': True})
                 first_h2 += 1
             used.add(r)
             continue
