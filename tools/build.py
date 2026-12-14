@@ -536,6 +536,7 @@ def build_orig(n, text):
     out, secs = [], []
     part_no, sub_no = 0, 0
     cur_list = None   # 'sq' 목록을 열어 둔 상태
+    small_sq = False
     in_numlist = False
     sec_open = False
 
@@ -604,11 +605,12 @@ def build_orig(n, text):
             close_list()
             out.append(f'<p class="pt">{tagify(s)}</p>')
             continue
-        if s.startswith('■'):
+        if s.startswith('■') or s.startswith('▪'):   # 인간 붓다 5강부터 원문 글머리표가 작은 네모 ▪
             if not cur_list:
+                small_sq = s.startswith('▪')   # ▪ 목록은 빈 줄 뒤 짧은 줄도 새 문단으로
                 out.append('<ul class="sq">')
                 cur_list = 'sq'
-            out.append(f'<li>{tagify(s.lstrip("■").strip())}</li>')
+            out.append(f'<li>{tagify(s.lstrip("■▪").strip())}</li>')
             continue
         if s.startswith('▶') or s.startswith('→'):
             close_list()
@@ -660,7 +662,7 @@ def build_orig(n, text):
             out.append(f'<p class="src">{tagify(s)}</p>')
             continue
         # 빈 줄 뒤에서 시작하는 긴 글은 새 문단 (앞 목록에 붙이지 않음)
-        if after_blank[idx] and (len(s) > 60 or ends_src[idx]):
+        if after_blank[idx] and (len(s) > 60 or ends_src[idx] or (cur_list and small_sq)):
             close_list()
             out.append(f'<p class="line">{tagify(s)}</p>')
             continue
