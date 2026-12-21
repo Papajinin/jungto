@@ -1,4 +1,4 @@
-// Jungto: 홈(강의 목록) · 읽기(원문/설명/심화 또는 연결) · 큰 그림 · 목차 · 보기 설정
+// Jungto: 홈(강의 목록) · 읽기(원문/설명/심화 또는 연결) · 큰 그림 · 검색 · 목차 · 보기 설정
 // 강의 내용은 sync.js가 불러와 setContent()로 넘겨 줌 (Firebase, 또는 맥에서는 data/out)
 // 읽던 곳·다 읽음은 이 기기(localStorage)와 Firebase(meta/progress)에 저장해 기기끼리 이어짐
 // 보기 설정(글자 크기·화면)은 이 기기에만
@@ -53,7 +53,7 @@ let BIG = null;     // {themes:[{title, note, steps:[{n, text, sec}]}]}
 let cur = null;     // 지금 읽는 강의
 
 const $ = id => document.getElementById(id);
-const home = $('home'), reader = $('reader'), big = $('big'), doc = $('doc');
+const home = $('home'), reader = $('reader'), big = $('big'), search = $('search'), doc = $('doc');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lec = n => LECS.find(l => l.n === n);
 // 대단원: 1~12는 실천적 불교사상, 그 뒤는 단원마다 1강부터 (옛 내용엔 unit·no가 없어 n을 씀)
@@ -65,6 +65,7 @@ const nm = L => `${noOf(L)}강`;
 function setContent(lectures, bigpicture) {
   LECS = lectures.slice().sort((a, b) => a.n - b.n);
   BIG = bigpicture || null;
+  IDX = null;   // 내용이 바뀌면 검색 목록도 새로
   showHome();
 }
 
@@ -78,10 +79,11 @@ function toast(t) {
 
 // ---------------------------------------------------------------- 화면 바꾸기
 function showOnly(el) {
-  [home, reader, big, $('login')].forEach(x => x.classList.toggle('hidden', x !== el));
+  [home, reader, big, search, $('login')].forEach(x => x.classList.toggle('hidden', x !== el));
 }
 
 function showHome() {
+  fromSearch = false;
   showOnly(home);
   cur = null;
   renderHome();
@@ -125,7 +127,7 @@ $('weeks').addEventListener('click', e => {
   if (b) openLecture(+b.dataset.open);
 });
 $('resume').addEventListener('click', () => S.last && openLecture(S.last.n));
-$('back').addEventListener('click', showHome);
+$('back').addEventListener('click', () => fromSearch ? showSearch(true) : showHome());
 
 // ---------------------------------------------------------------- 읽기
 function openLecture(n, mode, sec) {
@@ -289,6 +291,96 @@ function showBig() {
 $('bigDoc').addEventListener('click', e => {
   const b = e.target.closest('.step');
   if (b && !b.disabled) openLecture(+b.dataset.n, 'exp', b.dataset.sec);
+});
+
+// ---------------------------------------------------------------- 검색
+// 폰에 받아 둔 강의 내용(원문·설명·셋째 탭)에서 찾음. 큰 그림은 찾지 않음
+// 결과는 제목(섹션)마다 하나: 단원 · 몇 강 · 탭 · 제목 · 찾은 말 앞뒤 글. 누르면 그 탭의 그 제목 자리로
+let IDX = null;          // [{L, mode, sec, label, text, low}]
+let fromSearch = false;  // 검색 결과에서 강의를 열었으면 뒤로 가기가 검색으로 돌아감
+const MAX_HITS = 100;
+function buildIndex() {
+  IDX = [];
+  const tpl = document.createElement('template');
+  LECS.forEach(L => {
+    const third = hasDeep(L) ? L.deep : L.link;
+    [['orig', L.orig], ['exp', L.exp], ['link', third]].forEach(([mode, html]) => {
+      if (!html) return;
+      tpl.innerHTML = html;
+      // 문단·칸 사이가 붙지 않게 띄어 씀
+      tpl.content.querySelectorAll('p,li,h1,h2,h3,h4,td,th,div,pre,blockquote').forEach(e => e.append(' '));
+      tpl.content.querySelectorAll('.from').forEach(e => e.remove());   // 연결 탭의 "설명의 이 부분에서 옮겼어요"
+      // 글의 차례대로 읽으며, 가장 최근에 지난 제목(data-sec) 아래 글로 모음 (설명 탭은 작은 제목이 큰 섹션 안에 있음)
+      const chunks = [];
+      let c = { sec: '', label: '', text: '' };
+      chunks.push(c);
+      const w = document.createTreeWalker(tpl.content, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      for (let nd = w.nextNode(); nd; nd = w.nextNode()) {
+        if (nd.nodeType === 1) {
+          if (nd.dataset.sec) { c = { sec: nd.dataset.sec, label: nd.dataset.label || '', text: '' }; chunks.push(c); }
+        } else c.text += nd.nodeValue;
+      }
+      chunks.forEach(ch => {
+        const text = ch.text.replace(/\s+/g, ' ').trim();
+        if (text) IDX.push({ L, mode, sec: ch.sec, label: ch.label, text, low: text.toLowerCase() });
+      });
+    });
+  });
+}
+function snippet(text, low, q) {
+  const i = low.indexOf(q);
+  const a = Math.max(0, i - 30), b = Math.min(text.length, i + q.length + 50);
+  return (a > 0 ? '…' : '') + esc(text.slice(a, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' +
+    esc(text.slice(i + q.length, b)) + (b < text.length ? '…' : '');
+}
+// 제목 줄 + 찾은 말 앞뒤 글. 찾은 말이 제목에만 있으면 제목에 색칠하고 본문 앞부분을 보여 줌 (제목이 두 번 나오지 않게)
+function hitBody(x, q) {
+  let text = x.text, low = x.low, label = x.label;
+  if (label && text.startsWith(label)) { text = text.slice(label.length).trim(); low = text.toLowerCase(); }
+  if (low.includes(q)) return (label ? `<div class="sl">${esc(label)}</div>` : '') + `<div class="sn">${snippet(text, low, q)}</div>`;
+  const ll = label.toLowerCase(), i = ll.indexOf(q);
+  const head = i < 0 ? esc(label) : esc(label.slice(0, i)) + '<mark>' + esc(label.slice(i, i + q.length)) + '</mark>' + esc(label.slice(i + q.length));
+  return `<div class="sn">${head}</div>` + (text ? `<div class="sl">${esc(text.slice(0, 60))}${text.length > 60 ? '…' : ''}</div>` : '');
+}
+function runSearch() {
+  const raw = $('q').value.replace(/\s+/g, ' ').trim();
+  $('qClear').classList.toggle('hidden', !$('q').value);
+  const box = $('results');
+  if (!raw) { box.innerHTML = '<p class="s-count">강의의 원문·설명·연결·심화에서 찾아요.</p>'; return; }
+  if (!IDX) buildIndex();
+  const q = raw.toLowerCase();
+  const hits = IDX.filter(x => x.low.includes(q));
+  if (!hits.length) { box.innerHTML = `<p class="s-count">"${esc(raw)}"을(를) 찾지 못했어요.</p>`; return; }
+  box.innerHTML = `<p class="s-count">결과 ${hits.length}개</p><div class="s-list">` +
+    hits.slice(0, MAX_HITS).map(x => {
+      const i = IDX.indexOf(x);
+      return `<button class="hit" type="button" data-i="${i}"><div class="where"><b>${esc(unitOf(x.L))} ${nm(x.L)}</b><span class="md ${x.mode}">${modeName(x.L, x.mode)}</span></div>` +
+        hitBody(x, q) + '</button>';
+    }).join('') + '</div>' +
+    (hits.length > MAX_HITS ? `<p class="s-more">앞의 ${MAX_HITS}개만 보여 줘요. 말을 더 길게 적어 보세요.</p>` : '');
+}
+function showSearch(back) {
+  showOnly(search);
+  cur = null;
+  if (back) { window.scrollTo(0, searchY); return; }
+  runSearch();
+  window.scrollTo(0, 0);
+  $('q').focus();
+}
+let searchY = 0, qTick = 0;
+$('searchBtn').addEventListener('click', () => showSearch(false));
+$('searchBack').addEventListener('click', showHome);
+$('q').addEventListener('input', () => { clearTimeout(qTick); qTick = setTimeout(runSearch, 200); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { $('q').blur(); } });
+$('qClear').addEventListener('click', () => { $('q').value = ''; runSearch(); $('q').focus(); });
+$('results').addEventListener('click', e => {
+  const b = e.target.closest('.hit');
+  if (!b) return;
+  const x = IDX[+b.dataset.i];
+  searchY = window.scrollY;
+  openLecture(x.L.n, x.mode, x.sec || null);
+  fromSearch = true;
+  if (!x.sec) window.scrollTo(0, 0);
 });
 
 // ---------------------------------------------------------------- 목차 · 보기 설정

@@ -16,7 +16,7 @@
   <script>
     // 새 버전 스스로 받기: 켤 때 서버의 version.txt 숫자가 APP_VERSION보다 크면 새 파일을 받아 한 번 새로고침.
     // 올릴 때마다 두 숫자를 같이 올린다
-    const APP_VERSION = 6;
+    const APP_VERSION = 7;
     (function () {
       const t0 = Date.now();
       const key = 'jungto.updated';
@@ -38,7 +38,7 @@
       if (s.fs) document.documentElement.style.setProperty('--fs', s.fs + 'px');
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <!-- 시작 화면: 그림이 먹처럼 번지며 나타났다가 사라짐 (약 2초, 그동안 뒤에서 로그인·강의 불러오기) -->
@@ -56,7 +56,10 @@
   <div id="home" class="wrap hidden">
     <div class="home-top">
       <div class="logo">Jungto<small>정토불교대학 강의 노트</small></div>
-      <button class="icon" id="homeOpt" type="button" aria-label="보기 설정"><svg viewBox="0 0 24 24"><path d="M4 19l4-12h1l4 12M5.5 15h6M15 19l2.5-7h.5l2.5 7M15.8 17h4"/></svg></button>
+      <div class="tools">
+        <button class="icon" id="searchBtn" type="button" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+        <button class="icon" id="homeOpt" type="button" aria-label="보기 설정"><svg viewBox="0 0 24 24"><path d="M4 19l4-12h1l4 12M5.5 15h6M15 19l2.5-7h.5l2.5 7M15.8 17h4"/></svg></button>
+      </div>
     </div>
     <button class="resume hidden" id="resume" type="button"></button>
     <button class="bigcard" id="bigBtn" type="button"><b>큰 그림</b><span>여러 강의에 걸쳐 이어지는 주제 모아 보기</span><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -90,6 +93,15 @@
     <div class="wrap"><div class="doc" id="bigDoc"></div></div>
   </div>
 
+  <!-- 검색 -->
+  <div id="search" class="hidden">
+    <div class="bar plain">
+      <button class="back" id="searchBack" type="button" aria-label="목록으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="sbox"><input id="q" type="search" placeholder="찾을 말" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="clr hidden" id="qClear" type="button" aria-label="지우기"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+    </div>
+    <div class="wrap"><div id="results"></div></div>
+  </div>
+
   <!-- 목차 -->
   <div class="ov" id="tocOv"><div class="sheet"><div class="grab"></div><h2 id="tocTitle">목차</h2><nav class="toc" id="toc"></nav></div></div>
   <!-- 보기 설정 -->
@@ -106,7 +118,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="sync-config.js?v=2"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
   <script src="sync.js?v=2"></script>
 </body>
 </html>
