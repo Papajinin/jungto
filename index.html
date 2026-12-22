@@ -16,7 +16,7 @@
   <script>
     // 새 버전 스스로 받기: 켤 때 서버의 version.txt 숫자가 APP_VERSION보다 크면 새 파일을 받아 한 번 새로고침.
     // 올릴 때마다 두 숫자를 같이 올린다
-    const APP_VERSION = 8;
+    const APP_VERSION = 9;
     (function () {
       const t0 = Date.now();
       const key = 'jungto.updated';
@@ -38,7 +38,7 @@
       if (s.fs) document.documentElement.style.setProperty('--fs', s.fs + 'px');
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <!-- 시작 화면: 그림이 먹처럼 번지며 나타났다가 사라짐 (약 2초, 그동안 뒤에서 로그인·강의 불러오기) -->
@@ -81,6 +81,15 @@
       <div class="prog" id="prog"></div>
     </div>
     <div class="wrap"><article class="doc" id="doc"></article></div>
+    <!-- 듣기 (원문 탭) -->
+    <button class="listen hidden" id="listenBtn" type="button"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>듣기</button>
+    <div class="player hidden" id="player">
+      <button id="ttsPrev" type="button" aria-label="앞 문단"><svg viewBox="0 0 24 24"><path d="M18 6l-9 6 9 6zM6 6v12"/></svg></button>
+      <button class="play" id="ttsPlay" type="button" aria-label="멈춤"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+      <button id="ttsNext" type="button" aria-label="다음 문단"><svg viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"/></svg></button>
+      <button class="rate" id="ttsRate" type="button" aria-label="읽는 속도">1.0배</button>
+      <button id="ttsClose" type="button" aria-label="듣기 끝내기"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+    </div>
   </div>
 
   <!-- 큰 그림 -->
@@ -108,6 +117,7 @@
   <div class="ov" id="optOv"><div class="sheet"><div class="grab"></div><h2>보기 설정</h2>
     <div class="opt"><span>글자 크기</span><div class="btns" id="fsBtns"><button type="button" data-fs="15">작게</button><button type="button" data-fs="17">보통</button><button type="button" data-fs="19">크게</button><button type="button" data-fs="21">더 크게</button></div></div>
     <div class="opt"><span>화면</span><div class="btns" id="thBtns"><button type="button" data-th="light">밝게</button><button type="button" data-th="dark">어둡게</button><button type="button" data-th="auto">자동</button></div></div>
+    <div class="opt hidden" id="voiceOpt"><span>듣기 목소리</span><div class="btns" id="voiceBtns"></div></div>
     <div class="opt acct hidden" id="acct"><span id="acctEmail"></span><div class="btns"><button type="button" id="logoutBtn">로그아웃</button></div></div>
     <div class="ver">Jungto</div>
   </div></div>
@@ -118,7 +128,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="sync-config.js?v=2"></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
+  <script src="tts.js?v=1"></script>
   <script src="sync.js?v=2"></script>
 </body>
 </html>

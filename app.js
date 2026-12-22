@@ -79,6 +79,7 @@ function toast(t) {
 
 // ---------------------------------------------------------------- 화면 바꾸기
 function showOnly(el) {
+  if (el !== reader) ttsStop();   // tts.js
   [home, reader, big, search, $('login')].forEach(x => x.classList.toggle('hidden', x !== el));
 }
 
@@ -168,6 +169,7 @@ function render() {
     b.classList.toggle('on', b.dataset.m === S.mode);
     b.textContent = modeName(L, b.dataset.m);
   });
+  ttsReset();   // tts.js: 듣던 것은 멈추고, 원문 탭이면 듣기 버튼 보이기
   updateProg();
 }
 
@@ -411,6 +413,7 @@ $('toc').addEventListener('click', e => {
   e.preventDefault();
   closeOv($('tocOv'));
   goSec(a.dataset.go);
+  ttsGo(a.dataset.go);
   remember();
 });
 
