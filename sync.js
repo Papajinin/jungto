@@ -46,6 +46,9 @@ function loadLocal() {
         const lectures = list.filter(Boolean);
         if (!lectures.length) return loadingScreen('강의 파일이 없어요.<br>Firebase 연결(sync-config.js)을 확인해 주세요.');
         setContent(lectures, bigp);
+        fetch('data/audio/list.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null).then(l => {
+          if (l) setAudio(l, key => fetch(`data/audio/${key}.m4a`).then(r => r.blob()));
+        });
       }));
 }
 
@@ -126,6 +129,24 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' || prog.dirty) pushProgress();
 });
 
+// ---------- 음성 (듣기) ----------
+// meta/audio = 음성 목록, meta/<id>-0,1… = 음성 조각 (Firestore 문서 하나가 1MB까지라 나눔). 올리기는 tools/push/push-audio.mjs
+function setAudio(list, load) { AUDIO = list; loadAudio = load; showListen(); }
+function startAudio() {
+  const meta = cloud.db.collection('meta');
+  meta.doc('audio').get().then(d => {
+    if (!d.exists) return;
+    setAudio(d.data().list || {}, (key, info) => Promise.all(Array.from({ length: info.parts }, (_, i) => {
+      const ref = meta.doc(`${info.id}-${i}`);
+      // 조각은 내용이 바뀌면 이름도 바뀌므로, 폰에 있으면 그대로 씀
+      return ref.get({ source: 'cache' }).catch(() => ref.get({ source: 'server' })).then(p => {
+        if (!p.exists) throw new Error('음성 조각이 없음: ' + ref.id);
+        return p.data().b.toUint8Array();
+      });
+    })).then(list => new Blob(list, { type: 'audio/mp4' })));
+  }).catch(err => console.warn(err));
+}
+
 // ---------- 강의 불러오기 ----------
 function startCloud(user) {
   cloud.user = user;
@@ -149,6 +170,7 @@ function startCloud(user) {
     setContent(lectures, bp && bp.exists ? bp.data() : null);
     if (keep) openLecture(keep.n);
     watchProgress();
+    startAudio();
   }).catch(err => {
     clearTimeout(slow);
     console.warn(err);

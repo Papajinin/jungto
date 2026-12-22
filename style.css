@@ -126,6 +126,8 @@ tr:last-child td { border-bottom: 0; }
 .player .play { background: var(--accent); color: var(--on-accent); }
 .player .rate { width: 60px; font-size: 15px; font-weight: 700; }
 .player .i-pause { display: none; stroke-width: 3; }
+.player.loading .play { opacity: .45; animation: ttsWait 1s ease-in-out infinite alternate; }
+@keyframes ttsWait { to { opacity: .9; } }
 .player.playing .i-play { display: none; }
 .player.playing .i-pause { display: block; }
 .doc .tts-on { background: var(--mark); box-shadow: 0 0 0 5px var(--mark); border-radius: 4px; }
