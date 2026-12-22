@@ -37,7 +37,7 @@ final class Maker: NSObject, WKNavigationDelegate {
         let o = try JSONSerialization.jsonObject(with: Data(r.utf8)) as! [String: Any]
         let hash = o["hash"] as! String, say = o["say"] as! String, blocks = o["blocks"] as! [[Any]], left = o["left"] as! String
         if !left.isEmpty { print("  확인할 것: \(id) \(mode) 문단에 안 들어간 글:", left.prefix(80)) }
-        if textOnly { print("## \(id) \(mode)"); blocks.forEach { print("\($0[0])\t\($0[1])") }; continue }
+        if textOnly { print("## \(id) \(mode)"); blocks.forEach { print("\($0[0])\t\(($0[1] as! String).replacingOccurrences(of: "\n", with: " // "))") }; continue }
         let base = "data/audio/\(id)-\(mode)"
         if let d = fm.contents(atPath: base + ".json"), fm.fileExists(atPath: base + ".m4a"),
            let old = try? JSONSerialization.jsonObject(with: d) as? [String: Any], old["hash"] as? String == hash, old["say"] as? String == say { print("그대로: \(id) \(mode)"); continue }
@@ -66,7 +66,22 @@ final class Maker: NSObject, WKNavigationDelegate {
       try f!.write(from: z); frames += Double(n)
     }
     for (k, b) in blocks.enumerated() {
-      let bufs = await speak(b[1] as! String), head = (b[2] as! NSNumber).boolValue
+      let head = (b[2] as! NSNumber).boolValue, parts = (b[1] as! String).components(separatedBy: "\n")
+      var bufs: [AVAudioPCMBuffer] = []
+      for (j, t) in parts.enumerated() {
+        var got = await speak(t)
+        let sec = { (x: [AVAudioPCMBuffer]) in x.reduce(0.0) { $0 + Double($1.frameLength) / $1.format.sampleRate } }
+        // 글 길이에 견줘 너무 짧으면 잘린 것 (보통 1초에 7~8자)
+        if t.count > 25 && Double(t.count) / max(sec(got), 0.1) > 10.5 {
+          got = await speak(t)
+          if Double(t.count) / max(sec(got), 0.1) > 10.5 { print("  확인할 것: 잘렸을 수 있음 \(base) 문단 \(b[0]) \(String(format: "%.1f", sec(got)))초 \(t.count)자:", t.prefix(50)) }
+        }
+        bufs += got
+        if j < parts.count - 1, let fm = got.first?.format {          // 나눈 곳은 문장 사이만큼만 쉼
+          let z = AVAudioPCMBuffer(pcmFormat: fm, frameCapacity: AVAudioFrameCount(0.2 * fm.sampleRate))!
+          z.frameLength = z.frameCapacity; memset(z.floatChannelData![0], 0, Int(z.frameLength) * 4); bufs.append(z)
+        }
+      }
       guard let fmt = bufs.first?.format else { throw NSError(domain: "소리가 안 만들어짐: \(b[1])", code: 1) }
       if f == nil {
         rate = fmt.sampleRate

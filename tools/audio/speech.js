@@ -13,6 +13,7 @@ function speechText(s) {
     .replace(/B\.\s?C\.\s*/g, '기원전 ')
     .replace(/(\d)\s*~\s*(기원전 )?(\d)/g, (m, x, b, y) => `${x}에서 ${b || ''}${y}`)
     .replace(/[→←↓↑↔▶◆■▪·\/=+―—|]+/g, ', ')
+    .replace(/([^\s.?!…"”'’])(["”'’]?)\s*『([^』]+)』\s*$/, '$1$2. $3')          // 인용 끝의 경전 이름 앞에서 쉼
     .replace(/[『』「」〈〉【】<>✗~\[\]"“”'‘’]/g, '')
     .replace(/\s+-\s+/g, ', ')
     .replace(/\s+/g, ' ')
@@ -32,6 +33,20 @@ function blockText(el) {
   c.querySelectorAll('td, th, small, .tagk, .emo span, .ex span').forEach(e => { e.prepend(' , '); e.append(' , '); });
   return speechText(c.textContent);
 }
+// 맥의 Siri 음성은 한 번에 30초쯤까지만 읽고 뒤를 잘라 버림 → 긴 문단은 문장에서 나눠 \n으로 이음 (make.swift가 따로 읽어 붙임)
+const PART = 130;
+function splitLong(t) {
+  if (t.length <= PART) return t;
+  const out = [];
+  let buf = '';
+  const add = s => { if (buf && buf.length + s.length > PART) { out.push(buf.trim()); buf = ''; } buf += s; };
+  (t.match(/.+?(?:[.?!…]+(?=\s|$)|$)\s*/g) || []).forEach(s => {
+    if (s.length <= 180) add(s);   // 조금 긴 한 문장은 그대로 (180자 = 약 24초)
+    else (s.match(/.{1,100}(?:,\s|$)|.{1,100}(?:\s|$)/g) || [s]).forEach(add);
+  });
+  if (buf.trim()) out.push(buf.trim());
+  return out.join('\n');
+}
 // → {hash, blocks:[[몇 번째 문단, 읽을 글, 제목인지]]}
 function speechOf(L, mode) {
   const e = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -43,7 +58,7 @@ function speechOf(L, mode) {
     let t = blockText(el);
     if (el.tagName === 'H1') t = `${L.unit || '실천적 불교사상'} ${L.no || L.n}강. ${t}.`;
     else if (el.closest('.box') && mode === 'exp') return;   // 학습 목표는 원문에서만
-    if (/[가-힣a-zA-Z0-9]/.test(t)) blocks.push([i, t, /^H\d$/.test(el.tagName)]);
+    if (/[가-힣a-zA-Z0-9]/.test(t)) blocks.push([i, splitLong(t), /^H\d$/.test(el.tagName)]);
   });
   // 어느 문단에도 안 들어간 글이 있는지 (흐름 그림은 일부러 건너뜀)
   document.querySelectorAll(TTS_SEL + ',pre').forEach(x => x.remove());
