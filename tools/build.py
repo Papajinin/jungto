@@ -625,6 +625,13 @@ def build_orig(n, text):
             open_sec(sid, s, f'<h3>{tagify(s)}</h3>')
             secs.append({'id': sid, 'label': re.sub(r'【.*?】', '', s).strip(), 'lv': 2})
             continue
+        # "【 참고 】 대기설법" (인간 붓다 9강): 앞 문단에 붙지 않게 작은 제목으로
+        if re.match(r'^【\s*참고\s*】', s):
+            sub_no += 1
+            sid = f'o{part_no}-{sub_no}'
+            open_sec(sid, s, f'<h3>{tagify(s)}</h3>')
+            secs.append({'id': sid, 'label': re.sub(r'【\s*참고\s*】\s*', '참고: ', s), 'lv': 2})
+            continue
         # 번호 없는 큰 제목 (수행문, 사홍서원, 발심행자 18계본, 십이연기 …)
         if is_heading_line(s):
             part_no += 1

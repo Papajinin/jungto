@@ -2,7 +2,7 @@
 // 화면의 글은 그대로 두고 읽을 때만 다듬음
 const HAN = '\\u2E80-\\u2FDF\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF';
 // 이상하게 읽는 말은 여기에 [화면의 말, 읽을 말]로 추가
-const SAY = [['dhūta', '두타'], ['○○제일', '무슨 제일'], [' vs ', ' 대 ']];
+const SAY = [['dhūta', '두타'], ['avihiṁsāka, ', ''], ['○○제일', '무슨 제일'], [' vs ', ' 대 ']];
 function speechText(s) {
   s = s
     .replace(new RegExp(`[${HAN}]+`, 'g'), '')                         // 팔경계八敬戒 → 팔경계
