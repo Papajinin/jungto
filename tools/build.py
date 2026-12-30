@@ -215,7 +215,8 @@ def render_block(b):
     if t == 'p':
         return '<p>' + inline(b['md']).replace('\n', '<br>') + '</p>'
     if t == 'quote':
-        return '<p class="quote">' + inline(b['md']).replace('\n', '<br>') + '</p>'
+        more = ' more' if b['md'].startswith('📖') else ''  # 더 알아보기: 교재에 없는 내용 (교재 인용과 다른 모양)
+        return f'<p class="quote{more}">' + inline(b['md']).replace('\n', '<br>') + '</p>'
     if t in ('ul', 'ol'):
         lis = []
         for it in b['items']:
@@ -492,7 +493,7 @@ def build_link(n, link, exp_secs):
     return ''.join(out), secs
 
 
-DEEP_UNITS = ['실천적 불교사상']
+DEEP_UNITS = ['실천적 불교사상', '인간 붓다']
 
 
 def build_deep(n):

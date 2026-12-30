@@ -84,6 +84,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .doc ul.dot li + li, .doc ol.dot li + li { margin-top: 4px; }
 .doc ul.dot ul { padding-left: 1.1em; margin: 4px 0; }
 .quote { border-left: 3px solid var(--accent); background: var(--card); padding: 8px 12px; border-radius: 0 10px 10px 0; }
+.quote.more { border: 1.5px dashed var(--accent); background: var(--accent-soft); border-radius: 10px; font-size: .94em; }
 .tbl { overflow-x: auto; margin: 10px 0; border-radius: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: .86em; line-height: 1.55; background: var(--card); }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; min-width: 5.5em; }
