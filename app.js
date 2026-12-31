@@ -247,7 +247,12 @@ $('seg').addEventListener('click', e => {
 function updateProg() {
   const h = document.documentElement.scrollHeight - innerHeight;
   $('prog').style.width = (h > 0 ? Math.min(100, scrollY / h * 100) : 0) + '%';
+  $('topBtn').classList.toggle('show', scrollY > 400);
 }
+$('topBtn').addEventListener('click', () => {
+  T.touched = Date.now();   // tts.js: 듣는 중이면 손으로 넘긴 것처럼 잠깐 따라가지 않음
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
 function remember() {
   if (!cur) return;
   const c = currentSec();

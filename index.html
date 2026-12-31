@@ -16,7 +16,7 @@
   <script>
     // 새 버전 스스로 받기: 켤 때 서버의 version.txt 숫자가 APP_VERSION보다 크면 새 파일을 받아 한 번 새로고침.
     // 올릴 때마다 두 숫자를 같이 올린다
-    const APP_VERSION = 11;
+    const APP_VERSION = 12;
     (function () {
       const t0 = Date.now();
       const key = 'jungto.updated';
@@ -38,7 +38,7 @@
       if (s.fs) document.documentElement.style.setProperty('--fs', s.fs + 'px');
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <!-- 시작 화면: 그림이 먹처럼 번지며 나타났다가 사라짐 (약 2초, 그동안 뒤에서 로그인·강의 불러오기) -->
@@ -81,6 +81,8 @@
       <div class="prog" id="prog"></div>
     </div>
     <div class="wrap"><article class="doc" id="doc"></article></div>
+    <!-- 맨 위로 (글을 조금 내리면 나타남) -->
+    <button class="totop" id="topBtn" type="button" aria-label="맨 위로"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
     <!-- 듣기 (음성이 있는 원문·설명 탭) -->
     <button class="listen hidden" id="listenBtn" type="button"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>듣기</button>
     <div class="player hidden" id="player">
@@ -127,7 +129,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="sync-config.js?v=2"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
   <script src="tts-text.js?v=1"></script>
   <script src="tts.js?v=2"></script>
   <script src="sync.js?v=3"></script>
