@@ -1,4 +1,4 @@
-// Jungto: 홈(강의 목록) · 읽기(원문/설명/심화 또는 연결) · 큰 그림 · 검색 · 목차 · 보기 설정
+// Jungto: 홈(책장) · 단원(강의 목록) · 읽기(원문/설명/심화 또는 연결) · 큰 그림 · 검색 · 목차 · 보기 설정
 // 강의 내용은 sync.js가 불러와 setContent()로 넘겨 줌 (Firebase, 또는 맥에서는 data/out)
 // 읽던 곳·다 읽음은 이 기기(localStorage)와 Firebase(meta/progress)에 저장해 기기끼리 이어짐
 // 보기 설정(글자 크기·화면)은 이 기기에만
@@ -44,6 +44,7 @@ function mergeProgress(remote) {
 function refreshProgress() {
   if (!LECS.length) return;
   if (!home.classList.contains('hidden')) renderHome();
+  if (!unit.classList.contains('hidden')) renderUnit();
   const b = $('doneBtn');
   if (cur && b) b.textContent = S.done[cur.n] ? `${nm(cur)} 다 읽음 ✓` : `${nm(cur)} 다 읽음`;
 }
@@ -53,7 +54,7 @@ let BIG = null;     // {themes:[{title, note, steps:[{n, text, sec}]}]}
 let cur = null;     // 지금 읽는 강의
 
 const $ = id => document.getElementById(id);
-const home = $('home'), reader = $('reader'), big = $('big'), search = $('search'), doc = $('doc');
+const home = $('home'), unit = $('unit'), reader = $('reader'), big = $('big'), search = $('search'), doc = $('doc');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const lec = n => LECS.find(l => l.n === n);
 // 대단원: 1~12는 실천적 불교사상, 그 뒤는 단원마다 1강부터 (옛 내용엔 unit·no가 없어 n을 씀)
@@ -80,11 +81,12 @@ function toast(t) {
 // ---------------------------------------------------------------- 화면 바꾸기
 function showOnly(el) {
   if (el !== reader) ttsStop();   // tts.js
-  [home, reader, big, search, $('login')].forEach(x => x.classList.toggle('hidden', x !== el));
+  [home, unit, reader, big, search, $('sutra'), $('login')].forEach(x => x.classList.toggle('hidden', x !== el));
 }
 
 function showHome() {
   fromSearch = false;
+  backTo = 'home';
   showOnly(home);
   cur = null;
   renderHome();
@@ -98,16 +100,40 @@ function renderHome() {
     r.innerHTML = `<small>이어 읽기</small><b>${unitOf(L) === UNIT1 ? '' : esc(unitOf(L)) + ' '}${nm(L)} · ${esc(L.title)}</b><span>${modeName(L, p.mode)} · ${esc(labelOf(L, p.mode, p.sec) || '처음부터')}</span>`;
     r.classList.remove('hidden');
   } else r.classList.add('hidden');
-  $('bigBtn').classList.toggle('hidden', !BIG);
-  let lastUnit = null;
-  $('weeks').innerHTML = LECS.map(l => {
-    const st = S.done[l.n] ? '✓ 다 읽음' : (S.pos[l.n] ? '읽는 중' : '');
-    const head = unitOf(l) !== lastUnit ? `<div class="unit-h">${esc(unitOf(l))}</div>` : '';
-    lastUnit = unitOf(l);
-    return head + `<button class="week${S.done[l.n] ? ' done' : ''}" type="button" data-open="${l.n}"><span class="no">${noOf(l)}</span><span class="t"><b>${esc(l.title)}</b></span><span class="st">${st}</span></button>`;
+  // 책장: 강의 단원마다 한 권 + 경전
+  const book = (attr, title, sub) => `<button class="book" type="button" ${attr}><span><b>${esc(title)}</b><small>${esc(sub)}</small></span><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`;
+  const units = [...new Set(LECS.map(unitOf))];
+  let html = '<div class="list-h">강의</div>' + units.map((u, i) => {
+    const ls = LECS.filter(l => unitOf(l) === u), d = ls.filter(l => S.done[l.n]).length;
+    return book(`data-unit="${i}"`, u, `${ls.length}강` + (d ? ` · ${d}강 다 읽음` : ''));
   }).join('');
+  if (SUTRA) {
+    const n = todayVerse();
+    html += '<div class="list-h">경전</div>' + book('data-sutra', SUTRA.title, isRead(n) ? `${placeOf(n)} · ✓ 오늘 읽었어요` : `오늘의 카드 · ${placeOf(n)}`);
+  }
+  $('books').innerHTML = html;
   const nDone = LECS.filter(l => S.done[l.n]).length;
   $('foot').textContent = LECS.length ? `강의 ${LECS.length}개 · 다 읽은 강의 ${nDone}개` : '아직 넣은 강의가 없어요';
+}
+
+// 단원: 그 단원의 강의 목록. 큰 그림은 실천적 불교사상 1~12강의 내용이라 그 안에 둠
+let unitName = UNIT1, unitY = 0;
+function renderUnit() {
+  $('unitTtl').textContent = unitName;
+  $('bigBtn').classList.toggle('hidden', !(BIG && unitName === UNIT1));
+  $('weeks').innerHTML = LECS.filter(l => unitOf(l) === unitName).map(l => {
+    const st = S.done[l.n] ? '✓ 다 읽음' : (S.pos[l.n] ? '읽는 중' : '');
+    return `<button class="week${S.done[l.n] ? ' done' : ''}" type="button" data-open="${l.n}"><span class="no">${noOf(l)}</span><span class="t"><b>${esc(l.title)}</b></span><span class="st">${st}</span></button>`;
+  }).join('');
+}
+function showUnit(name, y) {
+  fromSearch = false;
+  backTo = 'unit';
+  unitName = name;
+  cur = null;
+  showOnly(unit);
+  renderUnit();
+  window.scrollTo(0, y || 0);
 }
 
 // 단원이 끝난 강의는 내용에 deep이 있음 (쓸 것이 없으면 빈 글)
@@ -125,10 +151,26 @@ function tocOf(L, mode) {
 
 $('weeks').addEventListener('click', e => {
   const b = e.target.closest('[data-open]');
-  if (b) openLecture(+b.dataset.open);
+  if (!b) return;
+  unitY = window.scrollY;
+  openLecture(+b.dataset.open);
 });
+$('books').addEventListener('click', e => {
+  const b = e.target.closest('.book');
+  if (!b) return;
+  if (b.dataset.unit) showUnit([...new Set(LECS.map(unitOf))][+b.dataset.unit]);
+  else showSutra();
+});
+$('unitBack').addEventListener('click', showHome);
 $('resume').addEventListener('click', () => S.last && openLecture(S.last.n));
-$('back').addEventListener('click', () => fromSearch ? showSearch(true) : showHome());
+// 읽기에서 뒤로: 연 곳으로 (검색 결과 · 단원 목록 · 홈의 이어 읽기)
+let backTo = 'home';
+$('back').addEventListener('click', () => {
+  if (fromSearch) return showSearch(true);
+  if (backTo !== 'unit' || !cur) return showHome();
+  const u = unitOf(cur);   // 다음 강의로 단원이 넘어갔으면 그 단원으로
+  showUnit(u, u === unitName ? unitY : 0);
+});
 
 // ---------------------------------------------------------------- 읽기
 function openLecture(n, mode, sec) {
@@ -285,7 +327,7 @@ doc.addEventListener('click', e => {
 
 // ---------------------------------------------------------------- 큰 그림
 $('bigBtn').addEventListener('click', showBig);
-$('bigBack').addEventListener('click', showHome);
+$('bigBack').addEventListener('click', () => showUnit(UNIT1));
 function showBig() {
   if (!BIG) return;
   showOnly(big);

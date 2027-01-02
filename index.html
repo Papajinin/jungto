@@ -16,7 +16,7 @@
   <script>
     // 새 버전 스스로 받기: 켤 때 서버의 version.txt 숫자가 APP_VERSION보다 크면 새 파일을 받아 한 번 새로고침.
     // 올릴 때마다 두 숫자를 같이 올린다
-    const APP_VERSION = 12;
+    const APP_VERSION = 13;
     (function () {
       const t0 = Date.now();
       const key = 'jungto.updated';
@@ -38,7 +38,7 @@
       if (s.fs) document.documentElement.style.setProperty('--fs', s.fs + 'px');
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <!-- 시작 화면: 그림이 먹처럼 번지며 나타났다가 사라짐 (약 2초, 그동안 뒤에서 로그인·강의 불러오기) -->
@@ -52,7 +52,7 @@
     <p class="login-error hidden" id="loginError"></p>
   </div>
 
-  <!-- 홈: 강의 목록 -->
+  <!-- 홈: 책장 -->
   <div id="home" class="wrap hidden">
     <div class="home-top">
       <div class="logo">Jungto<small>정토불교대학 강의 노트</small></div>
@@ -62,10 +62,35 @@
       </div>
     </div>
     <button class="resume hidden" id="resume" type="button"></button>
-    <button class="bigcard" id="bigBtn" type="button"><b>큰 그림</b><span>여러 강의에 걸쳐 이어지는 주제 모아 보기</span><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-    <div class="list-h">강의 목록</div>
-    <div class="weeks" id="weeks"></div>
+    <div id="books"></div>
     <div class="foot" id="foot"></div>
+  </div>
+
+  <!-- 단원: 강의 목록 -->
+  <div id="unit" class="hidden">
+    <div class="bar plain">
+      <button class="back" id="unitBack" type="button" aria-label="책장으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="ttl" id="unitTtl"></div>
+    </div>
+    <div class="wrap unit-wrap">
+      <button class="bigcard" id="bigBtn" type="button"><b>큰 그림</b><span>여러 강의에 걸쳐 이어지는 주제 모아 보기</span><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div class="weeks" id="weeks"></div>
+    </div>
+  </div>
+
+  <!-- 법구경: 하루 한 장 카드 -->
+  <div id="sutra" class="hidden">
+    <div class="bar plain">
+      <button class="back" id="sutraBack" type="button" aria-label="책장으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="ttl" id="sutraTtl"></div>
+      <button class="icon" id="verseTocBtn" type="button" aria-label="목차"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+    </div>
+    <article class="verse" id="verse"></article>
+    <div class="verse-nav">
+      <button class="vmove" id="versePrev" type="button" aria-label="앞 절"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="read-btn" id="readBtn" type="button">읽었어요</button>
+      <button class="vmove" id="verseNext" type="button" aria-label="다음 절"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
   </div>
 
   <!-- 읽기 -->
@@ -115,6 +140,8 @@
 
   <!-- 목차 -->
   <div class="ov" id="tocOv"><div class="sheet"><div class="grab"></div><h2 id="tocTitle">목차</h2><nav class="toc" id="toc"></nav></div></div>
+  <!-- 법구경 목차 -->
+  <div class="ov" id="verseOv"><div class="sheet"><div class="grab"></div><h2>목차 · 법구경</h2><div id="verseToc"></div></div></div>
   <!-- 보기 설정 -->
   <div class="ov" id="optOv"><div class="sheet"><div class="grab"></div><h2>보기 설정</h2>
     <div class="opt"><span>글자 크기</span><div class="btns" id="fsBtns"><button type="button" data-fs="15">작게</button><button type="button" data-fs="17">보통</button><button type="button" data-fs="19">크게</button><button type="button" data-fs="21">더 크게</button></div></div>
@@ -129,9 +156,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="sync-config.js?v=2"></script>
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
+  <script src="sutra.js?v=1"></script>
   <script src="tts-text.js?v=1"></script>
   <script src="tts.js?v=2"></script>
-  <script src="sync.js?v=3"></script>
+  <script src="sync.js?v=4"></script>
 </body>
 </html>

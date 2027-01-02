@@ -1,5 +1,6 @@
 // Jungto: 로그인 + 강의 내용 불러오기 (Firebase Auth + Firestore)
 //  - 클라우드 위치: lectures/{01..} 문서 = 강의 하나 (원문·설명·연결), meta/bigpicture = 큰 그림
+//  - meta/bupgu = 법구경 카드, meta/progress-bupgu = 법구경 읽은 표시 (sutra.js)
 //  - meta/progress = 읽던 곳·다 읽음 (기기끼리 이어 보기). 항목마다 더 나중에 바꾼 쪽을 따름
 //    (강의는 tools/upload.html로 올림. 누가 읽을 수 있는지는 firestore.rules에서 내 계정만 허락)
 //  - sync-config.js 설정값이 비어 있으면 로그인 없이 이 컴퓨터의 data/out/ 폴더에서 읽음 (맥에서 만들며 확인용)
@@ -11,9 +12,8 @@ function cloudConfigured() { return !!FIREBASE_CONFIG.apiKey; }
 
 function loadingScreen(text) {
   showOnly(home);
-  $('weeks').innerHTML = `<div class="loading">${text}</div>`;
+  $('books').innerHTML = `<div class="loading">${text}</div>`;
   $('resume').classList.add('hidden');
-  $('bigBtn').classList.add('hidden');
   $('foot').textContent = '';
 }
 
@@ -42,14 +42,15 @@ function loadLocal() {
   Promise.all(ns.map(n => fetch(`data/out/${String(n).padStart(2, '0')}.json`, { cache: 'no-store' })
     .then(r => r.ok ? r.json() : null).catch(() => null)))
     .then(list => fetch('data/out/bigpicture.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)
-      .then(bigp => {
+      .then(bigp => fetch('data/out/bupgu.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null).then(bk => {
         const lectures = list.filter(Boolean);
         if (!lectures.length) return loadingScreen('강의 파일이 없어요.<br>Firebase 연결(sync-config.js)을 확인해 주세요.');
+        setSutra(bk);
         setContent(lectures, bigp);
         fetch('data/audio/list.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null).then(l => {
           if (l) setAudio(l, key => fetch(`data/audio/${key}.m4a`).then(r => r.blob()));
         });
-      }));
+      })));
 }
 
 // ---------- 로그인 ----------
@@ -80,6 +81,7 @@ $('loginBtn').addEventListener('click', () => {
 // (그냥 쓰면 오프라인 때 쌓인 옛 진도가 나중에 새 진도를 덮을 수 있음)
 const prog = { timer: 0, busy: false, dirty: false, stop: null, warned: false };
 function progRef() { return cloud.db.collection('meta').doc('progress'); }
+function sutraRef() { return cloud.db.collection('meta').doc('progress-bupgu'); }
 
 function pushProgress() {
   clearTimeout(prog.timer);
@@ -87,10 +89,12 @@ function pushProgress() {
   if (prog.busy) { prog.dirty = true; return; }
   prog.busy = true;
   prog.dirty = false;
-  cloud.db.runTransaction(tx => tx.get(progRef()).then(d => {
+  cloud.db.runTransaction(tx => Promise.all([tx.get(progRef()), tx.get(sutraRef())]).then(([d, b]) => {
     const m = mergeProgress(d.exists ? d.data() : null);
+    const mb = mergeSutra(b.exists ? b.data() : null);
     if (m.push) tx.set(progRef(), m.out);
-  })).then(() => { refreshProgress(); }).catch(err => {
+    if (mb.push) tx.set(sutraRef(), mb.out);
+  })).then(() => { refreshProgress(); refreshSutra(); }).catch(err => {
     console.warn(err);
     if (err.code === 'permission-denied' && !prog.warned) {
       prog.warned = true;
@@ -108,14 +112,23 @@ onProgress = () => {
 };
 // 처음 한 번 받아서 합침 (강의를 보여 주기 전에). 느리면 기다리지 않음
 function pullProgress() {
-  const got = progRef().get().then(d => { if (d.exists) mergeProgress(d.data()); }).catch(err => console.warn(err));
+  const got = Promise.all([
+    progRef().get().then(d => { if (d.exists) mergeProgress(d.data()); }).catch(err => console.warn(err)),
+    sutraRef().get().then(d => { if (d.exists) mergeSutra(d.data()); }).catch(err => console.warn(err))
+  ]);
   return Promise.race([got, new Promise(r => setTimeout(r, 4000))]);
 }
 function watchProgress() {
   if (prog.stop) return;
-  prog.stop = progRef().onSnapshot(d => {
-    if (d.exists) { mergeProgress(d.data()); refreshProgress(); }
-  }, err => console.warn(err));
+  const stops = [
+    progRef().onSnapshot(d => {
+      if (d.exists) { mergeProgress(d.data()); refreshProgress(); }
+    }, err => console.warn(err)),
+    sutraRef().onSnapshot(d => {
+      if (d.exists) { mergeSutra(d.data()); refreshSutra(); }
+    }, err => console.warn(err))
+  ];
+  prog.stop = () => stops.forEach(f => f());
   pushProgress();   // 이 기기에만 있던 진도 올리기
 }
 function stopProgress() {
@@ -160,13 +173,15 @@ function startCloud(user) {
   Promise.all([
     cloud.db.collection('lectures').get(),
     cloud.db.collection('meta').doc('bigpicture').get().catch(() => null),
+    cloud.db.collection('meta').doc('bupgu').get().catch(() => null),
     pullProgress()
-  ]).then(([snap, bp]) => {
+  ]).then(([snap, bp, bk]) => {
     clearTimeout(slow);
     const lectures = [];
     snap.forEach(d => lectures.push(d.data()));
     if (!lectures.length) return loadingScreen('아직 올린 강의가 없어요.<br>맥에서 tools/upload.html로 올려 주세요.');
     const keep = cur ? { n: cur.n } : null;
+    setSutra(bk && bk.exists ? bk.data() : null);
     setContent(lectures, bp && bp.exists ? bp.data() : null);
     if (keep) openLecture(keep.n);
     watchProgress();
